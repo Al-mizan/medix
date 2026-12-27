@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Activity, AlertCircle } from "lucide-react";
+import { Activity, AlertCircle, CreditCard, ShieldCheck, UserCheck } from "lucide-react";
 import LandingFooterLinks from "./LandingFooterLinks";
 import LandingFooterSocial from "./LandingFooterSocial";
 
@@ -40,7 +40,7 @@ export default function LandingFooter() {
                 <span className="text-xl font-bold tracking-tight text-foreground leading-none">
                   Medix<span className="text-primary">.</span>
                 </span>
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted mt-0.5">
+                <span className="text-xs font-semibold uppercase tracking-wider text-text-muted mt-0.5">
                   Clinical Healthcare
                 </span>
               </div>
@@ -56,6 +56,12 @@ export default function LandingFooter() {
               <p className="flex items-center gap-2">
                 <span className="font-semibold text-foreground">HQ:</span>
                 <span>Level 4, Silicon Care Tower, Gulshan, Dhaka 1212</span>
+              </p>
+              <p className="flex items-center gap-2">
+                <span className="font-semibold text-foreground">Support:</span>
+                <a href="mailto:support@medix.health" className="text-primary hover:underline font-medium">
+                  support@medix.health
+                </a>
               </p>
               <p className="flex items-center gap-2">
                 <span className="font-semibold text-foreground">Clinical Desk:</span>
@@ -83,11 +89,29 @@ export default function LandingFooter() {
         </div>
       </div>
 
+      {/* Compliance & Trust Badges Strip */}
+      <div className="border-t border-border/60 bg-muted/30 px-4 py-4">
+        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-center sm:justify-between gap-4 text-xs text-text-secondary">
+          <div className="flex items-center gap-2 font-medium">
+            <ShieldCheck className="size-4 text-primary shrink-0" />
+            <span>Strict Confidentiality &bull; 256-Bit TLS Encrypted Health Records</span>
+          </div>
+          <div className="flex items-center gap-2 font-medium">
+            <UserCheck className="size-4 text-secondary shrink-0" />
+            <span>100% BMDC Verified Medical Practitioners</span>
+          </div>
+          <div className="flex items-center gap-2 font-medium">
+            <CreditCard className="size-4 text-primary shrink-0" />
+            <span>Stripe Verified &bull; PCI-DSS Level 1 Secure Payments</span>
+          </div>
+        </div>
+      </div>
+
       {/* Bottom Sub-footer */}
       <div className="border-t border-border/70 bg-background/60">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col sm:flex-row items-center justify-between gap-4">
           <p className="text-xs text-text-muted text-center sm:text-left">
-            &copy; {currentYear} Medix Healthcare Technologies Inc. All medical records encrypted under HIPAA & BMDC standards.
+            &copy; {currentYear} Medix Healthcare Technologies Inc. All medical records protected under BMDC clinical governance.
           </p>
 
           {/* Social / Support links */}

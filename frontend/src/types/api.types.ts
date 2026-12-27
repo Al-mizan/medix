@@ -10,6 +10,8 @@ export interface PaginationMeta {
     limit: number;
     total: number;
     totalPages: number;
+    totalPage?: number;
+    unreadCount?: number;
 }
 export interface ApiErrorResponse {
     success: false;

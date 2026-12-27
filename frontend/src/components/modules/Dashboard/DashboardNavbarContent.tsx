@@ -26,20 +26,21 @@ const DashboardNavbarContent = ({
     const [isMobile, setIsMobile] = useState(false);
 
     useEffect(() => {
-        const checkSmallerScreen = () => {
-            setIsMobile(window.innerWidth < 768);
+        const mediaQuery = window.matchMedia("(max-width: 767px)");
+        const handleMediaChange = (e: MediaQueryListEvent | MediaQueryList) => {
+            setIsMobile(e.matches);
         };
 
-        checkSmallerScreen();
-        window.addEventListener("resize", checkSmallerScreen);
+        setIsMobile(mediaQuery.matches);
+        mediaQuery.addEventListener("change", handleMediaChange);
 
         return () => {
-            window.removeEventListener("resize", checkSmallerScreen);
+            mediaQuery.removeEventListener("change", handleMediaChange);
         };
     }, []);
 
     return (
-        <div className="sticky top-0 z-40 flex items-center gap-4 w-full px-4 py-3 border-b bg-background/95 backdrop-blur-md shadow-2xs">
+        <div className="sticky top-0 z-40 flex items-center gap-4 w-full shrink-0 px-4 py-3 border-b bg-background/95 backdrop-blur-md shadow-2xs">
             {/* Mobile Menu Toggle Button And Menu */}
             <Sheet open={isOpen && isMobile} onOpenChange={setIsOpen}>
                 <SheetTrigger asChild className="md:hidden">
@@ -77,7 +78,7 @@ const DashboardNavbarContent = ({
             {/* Right Side Actions */}
             <div className="flex items-center gap-2">
                 {/* Notification */}
-                <NotificationDropdown />
+                <NotificationDropdown userInfo={userInfo} />
 
                 {/* User Dropdown  */}
                 <UserDropdown userInfo={userInfo} />

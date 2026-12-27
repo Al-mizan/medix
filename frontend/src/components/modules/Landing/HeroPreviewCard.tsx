@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import {
   Video,
   Mic,
@@ -13,7 +14,7 @@ import { Badge } from "@/components/ui/badge";
 export default function HeroPreviewCard() {
 
   return (
-    <div className="relative mx-auto w-full max-w-lg rounded-2xl border border-border/80 bg-surface shadow-xl overflow-hidden transition-all">
+    <div className="relative mx-auto w-full max-w-lg rounded-2xl border border-border/80 bg-surface overflow-hidden transition-all">
       {/* App Window Chrome Header */}
       <div className="border-b border-border/70 bg-muted/40 px-4 py-3 flex items-center justify-between">
         <div className="flex items-center gap-2">
@@ -41,7 +42,7 @@ export default function HeroPreviewCard() {
           <div
             className="absolute inset-0 opacity-10 pointer-events-none"
             style={{
-              backgroundImage: "radial-gradient(#38BDF8 1px, transparent 1px)",
+              backgroundImage: "radial-gradient(#0B7285 1px, transparent 1px)",
               backgroundSize: "20px 20px",
             }}
           />
@@ -63,10 +64,15 @@ export default function HeroPreviewCard() {
           {/* Doctor Visual Avatar & Speaking Waves */}
           <div className="relative z-10 flex flex-col items-center justify-center my-auto text-center space-y-3">
             <div className="relative">
-              <div className="size-20 sm:size-24 rounded-full bg-gradient-to-tr from-primary to-secondary p-1 shadow-lg">
-                <div className="size-full rounded-full bg-[#1A2D3F] flex items-center justify-center text-2xl font-extrabold text-white">
-                  DR
-                </div>
+              <div className="size-20 sm:size-24 rounded-full bg-gradient-to-tr from-primary to-secondary p-1 shadow-lg overflow-hidden">
+                <Image
+                  src="https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&w=192&q=80"
+                  alt="Dr. Sarah Jenkins"
+                  width={96}
+                  height={96}
+                  priority
+                  className="size-full rounded-full object-cover"
+                />
               </div>
               <span className="absolute bottom-1 right-1 size-5 rounded-full bg-secondary border-2 border-[#142332] flex items-center justify-center">
                 <Activity className="size-3 text-white" />
@@ -74,9 +80,9 @@ export default function HeroPreviewCard() {
             </div>
 
             <div className="space-y-0.5">
-              <h3 className="text-base sm:text-lg font-bold text-white tracking-tight">
+              <h2 className="text-base sm:text-lg font-bold text-white tracking-tight">
                 Dr. Sarah Jenkins, MD
-              </h3>
+              </h2>
               <p className="text-xs text-white/70">
                 Senior Cardiologist · BMDC #84920
               </p>
@@ -108,7 +114,7 @@ export default function HeroPreviewCard() {
             </div>
 
             {/* Floating Mini Patient Self-View */}
-            <div className="size-14 sm:size-16 rounded-lg bg-black/60 border border-white/20 p-1 flex flex-col justify-end text-[9px] text-white/80 font-medium">
+            <div className="size-14 sm:size-16 rounded-lg bg-black/60 border border-white/20 p-1 flex flex-col justify-end text-[10px] text-white/80 font-medium">
               <div className="size-full rounded bg-white/10 flex items-center justify-center text-white/60">
                 You
               </div>
@@ -121,21 +127,21 @@ export default function HeroPreviewCard() {
           <div className="flex items-center gap-1.5">
             <button
               type="button"
-              className="size-8 rounded-lg bg-surface border border-border flex items-center justify-center text-foreground hover:bg-muted text-xs transition-colors"
+              className="min-h-[44px] min-w-[44px] sm:min-h-8 sm:min-w-8 sm:size-8 rounded-lg bg-surface border border-border flex items-center justify-center text-foreground hover:bg-muted text-xs transition-colors"
               aria-label="Mute microphone"
             >
               <Mic className="size-4 text-foreground" />
             </button>
             <button
               type="button"
-              className="size-8 rounded-lg bg-surface border border-border flex items-center justify-center text-foreground hover:bg-muted text-xs transition-colors"
+              className="min-h-[44px] min-w-[44px] sm:min-h-8 sm:min-w-8 sm:size-8 rounded-lg bg-surface border border-border flex items-center justify-center text-foreground hover:bg-muted text-xs transition-colors"
               aria-label="Toggle camera"
             >
               <Video className="size-4 text-foreground" />
             </button>
             <button
               type="button"
-              className="size-8 rounded-lg bg-surface border border-border flex items-center justify-center text-foreground hover:bg-muted text-xs transition-colors"
+              className="min-h-[44px] min-w-[44px] sm:min-h-8 sm:min-w-8 sm:size-8 rounded-lg bg-surface border border-border flex items-center justify-center text-foreground hover:bg-muted text-xs transition-colors"
               aria-label="Open clinical chat"
             >
               <MessageSquare className="size-4 text-foreground" />
@@ -176,7 +182,7 @@ export default function HeroPreviewCard() {
         >
           <Link href="/consultation" className="flex items-center justify-center gap-2">
             <Calendar className="size-4" />
-            <span>Start Consultation with On-Duty Specialist</span>
+            <span>Start Consultation</span>
           </Link>
         </Button>
       </div>

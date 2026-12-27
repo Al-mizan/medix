@@ -8,6 +8,7 @@ import { QueryBuilder } from "../../utils/QueryBuilder";
 import { ICreateSchedulePayload, IUpdateSchedulePayload } from "./schedule.interface";
 import { buildDateTime, convertDateTimetoUTC } from "./schedule.utils";
 import { scheduleFilterableFields, scheduleIncludeConfig, scheduleSearchableFields } from "./schedule.constant";
+import { redisService, computeQueryHash } from "../../lib/redis";
 
 const createSchedule = async (payload: ICreateSchedulePayload) => {
     const { startDate, endDate, startTime, endTime } = payload;
@@ -17,80 +18,89 @@ const createSchedule = async (payload: ICreateSchedulePayload) => {
     const currentDate = new Date(startDate);
     const lastDate = new Date(endDate);
 
-    // dulpicate schedule check
     if (currentDate > lastDate) {
-        throw new Error("Start date must be before end date");
+        throw new AppError(status.BAD_REQUEST, "Start date must be before or equal to end date");
     }
-    // if dates are already booked, throw error
-    const existingSchedules = await prisma.schedule.findMany({
-        where: {
-            startDateTime: {
-                lte: new Date(endDate)
-            },
-            endDateTime: {
-                gte: new Date(startDate)
-            }
-        }
-    });
-    if (existingSchedules.length > 0) {
-        throw new Error("Some dates are already booked");
+
+    const [startHour, startMinute] = startTime.split(":").map(Number);
+    const [endHour, endMinute] = endTime.split(":").map(Number);
+    const totalMinutes = endHour * 60 + endMinute - (startHour * 60 + startMinute);
+
+    if (totalMinutes < interval) {
+        throw new AppError(
+            status.BAD_REQUEST,
+            `Time range must be at least ${interval} minutes to generate consultation slots`
+        );
     }
 
     const schedules = [];
 
     while (currentDate <= lastDate) {
-        const startDateTime = buildDateTime(currentDate, startTime);
-        const endDateTime = buildDateTime(currentDate, endTime);
+        let currentSlotStart = buildDateTime(currentDate, startTime);
+        const daySlotEnd = buildDateTime(currentDate, endTime);
 
-        while (startDateTime < endDateTime) {
-            const s = await convertDateTimetoUTC(startDateTime);
-            const e = await convertDateTimetoUTC(addMinutes(startDateTime, interval));
+        while (addMinutes(currentSlotStart, interval) <= daySlotEnd) {
+            const nextSlotEnd = addMinutes(currentSlotStart, interval);
+            const utcStart = await convertDateTimetoUTC(currentSlotStart);
+            const utcEnd = await convertDateTimetoUTC(nextSlotEnd);
 
             const scheduleData = {
-                startDateTime: s,
-                endDateTime: e
-            }
+                startDateTime: utcStart,
+                endDateTime: utcEnd,
+            };
+
             const existingSchedule = await prisma.schedule.findFirst({
                 where: {
                     startDateTime: scheduleData.startDateTime,
-                    endDateTime: scheduleData.endDateTime
-                }
-            })
+                    endDateTime: scheduleData.endDateTime,
+                },
+            });
+
             if (!existingSchedule) {
                 const result = await prisma.schedule.create({
-                    data: scheduleData
-                })
-                console.log(result);
+                    data: scheduleData,
+                });
                 schedules.push(result);
             }
-            startDateTime.setMinutes(startDateTime.getMinutes() + interval)
+
+            currentSlotStart = nextSlotEnd;
         }
+
         currentDate.setDate(currentDate.getDate() + 1);
     }
 
+    if (schedules.length > 0) {
+        await redisService.deleteByPattern("schedules:list:*");
+    }
+
     return schedules;
-}
+};
 
 const getAllSchedules = async (query: IqueryParams) => {
-    const queryBuilder = new QueryBuilder<Schedule, Prisma.ScheduleWhereInput, Prisma.ScheduleInclude>(
-        prisma.schedule,
-        query,
-        {
-            searchableFields: scheduleSearchableFields,
-            filterableFields: scheduleFilterableFields
-        }
-    )
+    const queryHash = computeQueryHash(query);
+    const cacheKey = `schedules:list:${queryHash}`;
 
-    const result = await queryBuilder
-        .search()
-        .filter()
-        .paginate()
-        .dynamicInclude(scheduleIncludeConfig)
-        .sort()
-        .fields()
-        .execute();
+    return await redisService.withCache(cacheKey, 120, async () => {
+        const queryBuilder = new QueryBuilder<Schedule, Prisma.ScheduleWhereInput, Prisma.ScheduleInclude>(
+            prisma.schedule,
+            query,
+            {
+                searchableFields: scheduleSearchableFields,
+                filterableFields: scheduleFilterableFields
+            }
+        );
 
-    return result;
+        const result = await queryBuilder
+            .search()
+            .filter()
+            .paginate()
+            .dynamicInclude(scheduleIncludeConfig)
+            .sort()
+            .fields()
+            .execute();
+
+        return result;
+    });
 }
 
 const getScheduleById = async (id: string) => {
@@ -139,6 +149,8 @@ const updateSchedule = async (id: string, payload: IUpdateSchedulePayload) => {
         }
     });
 
+    await redisService.deleteByPattern("schedules:list:*");
+
     return updatedSchedule;
 }
 
@@ -170,6 +182,9 @@ const deleteSchedule = async (id: string) => {
             id: id
         }
     });
+
+    await redisService.deleteByPattern("schedules:list:*");
+
     return true;
 }
 

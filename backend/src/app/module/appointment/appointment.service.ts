@@ -1,8 +1,9 @@
 import status from "http-status";
 // import { uuidv7 } from "zod/mini";
 import { v7 as uuidv7 } from "uuid";
-import { AppointmentStatus, PaymentStatus, Role } from "../../../generated/prisma/enums";
+import { AppointmentStatus, NotificationType, PaymentStatus, Role } from "../../../generated/prisma/enums";
 import { Appointment, Prisma } from "../../../generated/prisma/client";
+import { NotificationService } from "../notification/notification.service";
 import { envVars } from "../../config/env";
 import { stripe } from "../../config/stripe.config";
 import AppError from "../../errorHelpers/AppError";
@@ -110,6 +111,28 @@ const bookAppointment = async (payload: IBookAppointmentPayload, user: IRequestU
         };
     });
 
+    // In-app notifications for appointment booking
+    try {
+        await Promise.all([
+            NotificationService.createNotification({
+                userId: patientData.userId,
+                title: "Appointment Booked",
+                message: `Your appointment with Dr. ${doctorData.name} has been initiated.`,
+                type: NotificationType.APPOINTMENT,
+                actionUrl: "/dashboard/my-appointments",
+            }),
+            NotificationService.createNotification({
+                userId: doctorData.userId,
+                title: "New Appointment Booking",
+                message: `Patient ${patientData.name} has booked a consultation slot.`,
+                type: NotificationType.APPOINTMENT,
+                actionUrl: "/doctor/dashboard/appointments",
+            }),
+        ]);
+    } catch (notifError) {
+        console.error("Failed to create in-app notification for booking:", notifError);
+    }
+
     return {
         appointment: result.appointmentData,
         payment: result.paymentData,
@@ -117,7 +140,7 @@ const bookAppointment = async (payload: IBookAppointmentPayload, user: IRequestU
     };
 }
 
-const getMyAppointments = async (user: IRequestUser) => {
+const getMyAppointments = async (user: IRequestUser, query: IqueryParams = {}) => {
     //user can be patient or doctor, so we need to check both
     const patientData = await prisma.patient.findUnique({
         where: {
@@ -131,40 +154,53 @@ const getMyAppointments = async (user: IRequestUser) => {
         }
     });
 
-    let appointments;
-
-    if (patientData) {
-        appointments = await prisma.appointment.findMany({
-            where: {
-                patientId: patientData.id
-            },
-            include: {
-                doctor: true,
-                schedule: true,
-                payment: true,
-                prescription: true,
-                review: true,
-            }
-        });
-    } else if (doctorData) {
-        appointments = await prisma.appointment.findMany({
-            where: {
-                doctorId: doctorData.id
-            },
-            include: {
-                patient: true,
-                schedule: true,
-                payment: true,
-                prescription: true,
-                review: true,
-            }
-        });
-    } else {
-        throw new Error("User not found");
+    if (!patientData && !doctorData) {
+        throw new AppError(status.NOT_FOUND, "User not found");
     }
 
-    return appointments;
+    const queryBuilder = new QueryBuilder<Appointment, Prisma.AppointmentWhereInput, Prisma.AppointmentInclude>(
+        prisma.appointment,
+        query,
+        {
+            searchableFields: appointmentSearchableFields,
+            filterableFields: appointmentFilterableFields,
+        }
+    );
 
+    if (patientData) {
+        queryBuilder.where({
+            patientId: patientData.id
+        });
+        queryBuilder.include({
+            doctor: true,
+            schedule: true,
+            payment: true,
+            prescription: true,
+            review: true,
+        });
+    } else if (doctorData) {
+        queryBuilder.where({
+            doctorId: doctorData.id
+        });
+        queryBuilder.include({
+            patient: true,
+            schedule: true,
+            payment: true,
+            prescription: true,
+            review: true,
+        });
+    }
+
+    const result = await queryBuilder
+        .search()
+        .filter()
+        .dynamicInclude(appointmentIncludeConfig)
+        .paginate()
+        .sort()
+        .fields()
+        .execute();
+
+    return result;
 }
 
 /**
@@ -265,6 +301,29 @@ const changeAppointmentStatus = async (appointmentId: string, appointmentStatus:
 
         return updated;
     });
+
+    // In-app notifications for status change
+    try {
+        const readableStatus = newStatus.toLowerCase();
+        await Promise.all([
+            NotificationService.createNotification({
+                userId: appointmentData.patient.userId,
+                title: `Appointment ${newStatus}`,
+                message: `Your appointment with Dr. ${appointmentData.doctor.name} is now ${readableStatus}.`,
+                type: NotificationType.APPOINTMENT,
+                actionUrl: "/dashboard/my-appointments",
+            }),
+            NotificationService.createNotification({
+                userId: appointmentData.doctor.userId,
+                title: `Appointment ${newStatus}`,
+                message: `Consultation with ${appointmentData.patient.name} is now ${readableStatus}.`,
+                type: NotificationType.APPOINTMENT,
+                actionUrl: "/doctor/dashboard/appointments",
+            }),
+        ]);
+    } catch (notifErr) {
+        console.error("Failed to create in-app notification for appointment status change:", notifErr);
+    }
 
     return result;
 }
@@ -464,18 +523,22 @@ const cancelUnpaidAppointments = async () => {
 
     const unpaidAppointments = await prisma.appointment.findMany({
         where: {
-            // status: AppointmentStatus.SCHEDULED,
+            status: AppointmentStatus.SCHEDULED,
             createdAt: {
                 lte: thirtyMinutesAgo,
             },
             paymentStatus: PaymentStatus.UNPAID,
         },
+        take: 100,
     });
+
+    if (unpaidAppointments.length === 0) {
+        return;
+    }
 
     const appointmentToCancel = unpaidAppointments.map(appointment => appointment.id);
 
     await prisma.$transaction(async (tx) => {
-
         await tx.appointment.updateMany({
             where: {
                 id: {

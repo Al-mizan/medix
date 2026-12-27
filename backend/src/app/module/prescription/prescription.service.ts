@@ -1,6 +1,7 @@
 import status from "http-status";
-import { Role } from "../../../generated/prisma/enums";
+import { NotificationType, Role } from "../../../generated/prisma/enums";
 import { Prescription, Prisma } from "../../../generated/prisma/client";
+import { NotificationService } from "../notification/notification.service";
 import { deleteFileFromCloudinary, uploadFileToCloudinary } from "../../config/cloudinary.config";
 import AppError from "../../errorHelpers/AppError";
 import { IRequestUser } from "../../interface/requestUser.interface";
@@ -132,11 +133,24 @@ const givePrescription = async (user: IRequestUser, payload: ICreatePrescription
         timeout: 20000,
     });
 
+    // In-App Notification
+    try {
+        await NotificationService.createNotification({
+            userId: appointmentData.patient.userId,
+            title: "New Digital Prescription Issued",
+            message: `Dr. ${doctorData.name} has issued a digital prescription for your consultation.`,
+            type: NotificationType.PRESCRIPTION,
+            actionUrl: "/dashboard/my-prescriptions",
+        });
+    } catch (notifErr) {
+        console.error("Failed to create in-app notification for prescription:", notifErr);
+    }
+
     return result;
 
 };
 
-const myPrescriptions = async (user: IRequestUser) => {
+const myPrescriptions = async (user: IRequestUser, query: IqueryParams = {}) => {
     const isUserExists = await prisma.user.findUnique({
         where: {
             email: user?.email
@@ -147,39 +161,46 @@ const myPrescriptions = async (user: IRequestUser) => {
         throw new AppError(status.NOT_FOUND, "User not found");
     }
 
+    const queryBuilder = new QueryBuilder<Prescription, Prisma.PrescriptionWhereInput, Prisma.PrescriptionInclude>(
+        prisma.prescription,
+        query,
+        {
+            searchableFields: prescriptionSearchableFields,
+            filterableFields: prescriptionFilterableFields,
+        }
+    );
+
     if (isUserExists.role === Role.DOCTOR) {
-        const prescriptions = await prisma.prescription.findMany({
-            where: {
-                doctor: {
-                    email: user?.email
-                }
-            },
-            include: {
-                patient: true,
-                doctor: true,
-                appointment: true,
+        queryBuilder.where({
+            doctor: {
+                email: user?.email
             }
         });
-        return prescriptions;
-    }
-
-    if (isUserExists.role === Role.PATIENT) {
-        const prescriptions = await prisma.prescription.findMany({
-            where: {
-                patient: {
-                    email: user?.email
-                }
-            },
-            include: {
-                patient: true,
-                doctor: true,
-                appointment: true,
+    } else if (isUserExists.role === Role.PATIENT) {
+        queryBuilder.where({
+            patient: {
+                email: user?.email
             }
         });
-        return prescriptions;
+    } else {
+        throw new AppError(status.BAD_REQUEST, "Invalid role for prescriptions");
     }
 
+    const result = await queryBuilder
+        .search()
+        .filter()
+        .include({
+            patient: true,
+            doctor: true,
+            appointment: true,
+        })
+        .dynamicInclude(prescriptionIncludeConfig)
+        .paginate()
+        .sort()
+        .fields()
+        .execute();
 
+    return result;
 };
 
 const getAllPrescriptions = async (query: IqueryParams) => {
