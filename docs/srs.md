@@ -434,6 +434,8 @@ Medix operates as a client-server system. The backend exposes a RESTful API cons
 
 ### 3.11 Video Calling — WebRTC Consultation (FR-VIDEO)
 
+> **Implementation status:** Socket.IO signaling (`backend/src/app/lib/socket.ts`, `backend/src/app/module/videoCall/videoCall.socket.ts`) and the browser-native `RTCPeerConnection` client (`frontend/src/components/modules/Consultation/useVideoCallWebRTC.ts`) with Google STUN servers are implemented. Self-hosted TURN (`coturn`) relay configuration (FR-VIDEO-04) remains planned.
+
 #### FR-VIDEO-01: Signaling Server
 - **Technology**: Socket.IO (or plain `ws`) mounted on the existing Express HTTP server
 - **Behavior**: Create a room per `appointment.videoCallingId`. Relay SDP offers/answers and ICE candidates between the doctor's and patient's sockets. The server never touches media streams.
@@ -640,11 +642,11 @@ Medix operates as a client-server system. The backend exposes a RESTful API cons
 
 ### 5.1 API Interface
 
-- **Protocol**: HTTP/HTTPS (REST), WebSocket (Socket.IO for video signaling — planned)
+- **Protocol**: HTTP/HTTPS (REST), WebSocket (Socket.IO for video signaling — implemented)
 - **Base URL**: `/api/v1`
 - **Auth endpoints**: `/api/auth/*` (BetterAuth) and `/api/v1/auth/*` (custom)
 - **Webhook**: `POST /webhook` (root-level)
-- **Signaling**: Socket.IO namespace for WebRTC video calling (planned)
+- **Signaling**: Socket.IO server mounted on Express for WebRTC video calling (`videoCall.socket.ts` — implemented; TURN relay fallback planned)
 - **Response format**: `{ success: boolean, message: string, data: T, meta?: { page, limit, total, totalPages } }`
 - **Error format**: `{ success: false, message: string, errorMessages: [{ path, message }], stack?: string }`
 - **Content types**: `application/json`, `multipart/form-data` (file uploads), `application/json` raw (webhook)

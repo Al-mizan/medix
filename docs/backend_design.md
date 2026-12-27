@@ -68,8 +68,8 @@ Client → Nginx → Express App
 | AI/RAG | HuggingFace `all-MiniLM-L6-v2` embeddings (384d) + Groq `llama-3.3-70b-versatile` |
 | Validation | Zod 4 |
 | Task Scheduling | `node-cron` |
-| Video Signaling | Socket.IO (planned) on Express |
-| Video Transport | WebRTC (native `RTCPeerConnection`), STUN (Google public), coturn (self-hosted TURN) |
+| Video Signaling | Socket.IO on Express (`backend/src/app/lib/socket.ts` + `videoCall.socket.ts` — implemented) |
+| Video Transport | WebRTC (native `RTCPeerConnection`), STUN (Google public — implemented), coturn (self-hosted TURN — planned) |
 | Package Manager | pnpm 10 |
 | Deployment | Docker (multi-stage Alpine), Render Free Tier |
 
@@ -493,9 +493,11 @@ The `QueryBuilder` is a generic, chainable Prisma query engine supporting:
 
 ---
 
-## 17. Planned: Video Calling (WebRTC)
+## 17. Video Calling (WebRTC + Socket.IO Signaling)
 
-The overall design includes a "Video Calling Session" between doctor and patient upon appointment completion. The `Appointment` model already has a `videoCallingId` (UUIDv7) field reserved for this purpose.
+> **Implementation status:** Socket.IO signaling (`backend/src/app/lib/socket.ts`, `backend/src/app/module/videoCall/videoCall.socket.ts`) and the frontend `RTCPeerConnection` hook (`frontend/src/components/modules/Consultation/useVideoCallWebRTC.ts`) with public Google STUN servers (`stun.l.google.com:19302`, `stun1.l.google.com:19302`) and audio-only fallback are implemented. Self-hosted TURN (`coturn`) relay configuration remains planned.
+
+The overall design includes a "Video Calling Session" between doctor and patient backed by `appointment.videoCallingId` (UUIDv7), enforcing `AppointmentStatus.INPROGRESS` and `PaymentStatus.PAID` before pairing up to two participants.
 
 ### 17.1 Architecture
 
