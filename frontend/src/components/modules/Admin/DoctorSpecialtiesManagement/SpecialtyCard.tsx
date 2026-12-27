@@ -20,7 +20,7 @@ const getInitials = (name?: string) => {
     return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 };
 
-const isValidImageUrl = (url?: string | null): boolean => {
+const isValidImageUrl = (url?: string | null): url is string => {
     if (!url) return false;
     return url.startsWith("http://") || url.startsWith("https://") || url.startsWith("/");
 };
